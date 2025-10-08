@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Dashboard Emas & Perak</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>📊 Dashboard Harga Emas & Perak</h1>
+
+  <div class="container">
+    <div class="card">
+      <h2>Emas (Gold)</h2>
+      <div id="gold-usd">Loading...</div>
+      <div id="gold-idr">Loading...</div>
+    </div>
+    <div class="card">
+      <h2>Perak (Silver)</h2>
+      <div id="silver-usd">Loading...</div>
+      <div id="silver-idr">Loading...</div>
+    </div>
+  </div>
+
+  <h2>Grafik Gabungan</h2>
+  <canvas id="combinedChart"></canvas>
+
+  <script src="script.js"></script>
+</body>
+</html>
+
+const API_KEY = "MASUKKAN_API_KEY_ANDA"; 
+let combinedChart;
+
+async function fetchData() {
+  const today = new Date();
+  const past = new Date(); past.setDate(today.getDate()-7);
+  const start = past.toISOString().split("T")[0];
+  const end = today.toISOString().split("T")[0];
+
+  const url = `https://metals-api.com/api/timeseries?access_key=${API_KEY}&start_date=${start}&end_date=${end}&base=USD&symbols=XAU,XAG,IDR`;
+  const res = await fetch(url);
+  const data = await res.json();
+  const rates = data.rates;
+  const labels = Object.keys(rates);
+
+  const goldUSD = labels.map(d => rates[d].XAU);
+  const silverUSD = labels.map(d => rates[d].XAG);
+  const goldIDR = labels.map(d => (rates[d].XAU/31.1034768)*rates[d].IDR);
+  const silverIDR = labels.map(d => (rates[d].XAG/31.1034768)*rates[d].IDR);
+
+  // Update kartu harga
+  document.getElementById("gold-usd").innerText = `$${goldUSD.at(-1).toFixed(2)}/oz`;
+  document.getElementById("gold-idr").innerText = `Rp${goldIDR.at(-1).toLocaleString("id-ID")}/gr`;
+  document.getElementById("silver-usd").innerText = `$${silverUSD.at(-1).toFixed(2)}/oz`;
+  document.getElementById("silver-idr").innerText = `Rp${silverIDR.at(-1).toLocaleString("id-ID")}/gr`;
+
+  // Render grafik gabungan
+  const ctx = document.getElementById('combinedChart').getContext('2d');
+  if (combinedChart) combinedChart.destroy();
+  combinedChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: "Gold (USD/oz)", data: goldUSD, borderColor: "gold", fill: false },
+        { label: "Silver (USD/oz)", data: silverUSD, borderColor: "gray", fill: false }
+      ]
+    }
+  });
+}
+
+fetchData();
+setInterval(fetchData, 60000); // refresh tiap menit
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f5f5f5;
+  padding: 20px;
+}
+
+.container {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.card {
+  background: #fff;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+  flex: 1;
+}
+
+h1, h2 {
+  color: #333;
+}
